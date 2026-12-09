@@ -51,7 +51,7 @@ Generate embeddings:
 curl -X POST http://localhost:8000/v1/embed \
   -H "Content-Type: application/json" \
   -d '{
-    "texts": ["What is a pension fund?", "Hvad er et pensionsselskab?"],
+    "texts": ["Så kører vi!", "Nordhavn", "PFA"],
     "input_type": "query",
     "normalize": true
   }'
@@ -71,8 +71,8 @@ curl -X POST http://localhost:8000/v1/embed \
 {
   "model": "intfloat/multilingual-e5-large",
   "dimensions": 1024,
-  "embeddings": [[0.0123, -0.0456, ...], [...]],
-  "truncated": [false, false]
+  "embeddings": [[0.0123, -0.0456, ...], [...], [...]],
+  "truncated": [false, false, false]
 }
 ```
 
@@ -85,7 +85,7 @@ curl -X POST http://localhost:8000/v1/embed \
 | `422` | Malformed input (empty list, empty text, unknown `input_type`, missing field). |
 | `400` | Too many texts or a text that is too long. |
 | `503` | The model is not loaded yet. |
-| `500` | Inference failed (details are logged server-side). |
+| `500` | Inference failed. |
 
 ## Configuration
 
