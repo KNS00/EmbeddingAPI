@@ -6,7 +6,7 @@ A REST API in Python (FastAPI) for generating text embeddings with [`intfloat/mu
 
 You need either uv or Docker. Pick one of the options below. All of them serve the API on port 8000.
 
-### Option 1: uv (recommended for local testing)
+### Option 1: uv
 
 ```bash
 uv run serve
