@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Lint with ruff
+        run: uv run ruff check .
+
+      - name: Format check with ruff
+        run: uv run ruff format --check .
+
+      - name: Run unit tests
+        run: uv run pytest -v
+
+  docker-build:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: embedding-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test container (/ready + real /v1/embed call)
+        run: |
+          docker run -d --name api-smoke -p 8000:8000 embedding-api:ci
+          trap 'docker logs api-smoke; docker rm -f api-smoke' EXIT
+
+          echo "Waiting for model to load..."
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:8000/ready; then echo ""; break; fi
+            if [ "$i" = "90" ]; then echo "/ready never returned 200"; exit 1; fi
+            sleep 2
+          done
+
+          response=$(curl -sf -X POST http://localhost:8000/v1/embed \
+            -H "Content-Type: application/json" \
+            -d '{"texts": ["Hvad er et pensionsselskab?"], "input_type": "query"}')
+
+          echo "$response" | jq '{model, dimensions, truncated}'
+          test "$(echo "$response" | jq '.dimensions')" = "1024"
+          test "$(echo "$response" | jq '.embeddings[0] | length')" = "1024"
+          test "$(echo "$response" | jq -c '.truncated')" = "[false]"
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Push Docker image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
