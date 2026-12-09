@@ -19,8 +19,7 @@ uv installs Python 3.12 and all dependencies automatically. On first start the m
 ```bash
 docker run --rm -p 8000:8000 ghcr.io/kns00/embeddingapi:latest
 ```
-
-The image is built by CI and already contains the model, so nothing is downloaded at startup.
+If you're using an Apple Silicon Mac or ARM Linux, add `--platform linux/amd64`.
 
 ### Option 3: Docker, build the image yourself
 
